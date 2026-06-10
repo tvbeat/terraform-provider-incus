@@ -934,6 +934,33 @@ func TestAccInstance_accessInterface(t *testing.T) {
 	})
 }
 
+func TestAccInstance_interfaces(t *testing.T) {
+	networkName := petname.Generate(1, "-")
+	instanceName := petname.Generate(2, "-")
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccInstance_interfaces(networkName, instanceName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("incus_instance.instance1", "name", instanceName),
+					resource.TestCheckResourceAttr("incus_instance.instance1", "status", "Running"),
+					resource.TestCheckResourceAttr("incus_instance.instance1", "interfaces.eth0.name", "eth0"),
+					resource.TestCheckResourceAttr("incus_instance.instance1", "interfaces.eth0.type", "broadcast"),
+					resource.TestCheckResourceAttrSet("incus_instance.instance1", "interfaces.eth0.state"),
+					resource.TestCheckTypeSetElemNestedAttrs("incus_instance.instance1", "interfaces.eth0.ips.*", map[string]string{
+						"address": "10.150.22.200",
+						"family":  "inet",
+						"scope":   "global",
+					}),
+				),
+			},
+		},
+	})
+}
+
 func TestAccInstance_target(t *testing.T) {
 	instanceName := petname.Generate(2, "-")
 
@@ -2086,6 +2113,39 @@ resource "incus_instance" "instance1" {
       parent         = "${incus_network.network1.name}"
       hwaddr         = "00:16:3e:39:7f:36"
       "ipv4.address" = "10.150.19.200"
+    }
+  }
+}
+	`, networkName, instanceName, acctest.TestImage)
+}
+
+func testAccInstance_interfaces(networkName, instanceName string) string {
+	return fmt.Sprintf(`
+resource "incus_network" "network1" {
+  name = "%s"
+
+  config = {
+    "ipv4.address" = "10.150.22.1/24"
+  }
+}
+
+resource "incus_instance" "instance1" {
+  name  = "%s"
+  image = "%s"
+
+  wait_for {
+    type = "ipv4"
+    nic  = "eth0"
+  }
+
+  device {
+    name = "eth0"
+    type = "nic"
+
+    properties = {
+      nictype        = "bridged"
+      parent         = "${incus_network.network1.name}"
+      "ipv4.address" = "10.150.22.200"
     }
   }
 }
