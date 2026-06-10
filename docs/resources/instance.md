@@ -379,6 +379,8 @@ The following attributes are exported:
 * `mac_address` - The MAC address of the detected NIC. See Instance Network
   Access for more details.
 
+* `interfaces` - Map of all instance network interfaces (excluding loopback device). The map key represents the name of the network device (from Incus configuration).
+
 * `status` - The status of the instance.
 
 ## Instance Network Access
